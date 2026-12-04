@@ -1,0 +1,951 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>游戏灵敏度调试分享版</title>
+<style>
+:root{
+  --bg:#f4f4f1; --surface:#ffffff; --surface2:#ecece8; --ink:#17191d; --ink2:#4c5158; --ink3:#83878f;
+  --line:#d9d9d3; --accent:#d9480f; --accent-ink:#ffffff; --accent-soft:#fdeee6;
+  --ok:#1c7c4d; --warn:#9a6200; --warn-bg:#fdf3dd; --bad:#b3261e;
+  --mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#101215; --surface:#17191d; --surface2:#1f2227; --ink:#eceee9; --ink2:#b6babf; --ink3:#83878f;
+    --line:#2c2f36; --accent:#ff6b2c; --accent-ink:#17100a; --accent-soft:#2e1c11;
+    --ok:#4cc38a; --warn:#e5b95c; --warn-bg:#2b2210; --bad:#ff8a80;
+  }
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.65}
+button,[role="button"],select,input:not([type="checkbox"],[type="radio"]){min-height:2.25rem}
+button{font:inherit;cursor:pointer}
+input,select{font:inherit}
+.wrap{max-width:1060px;margin:0 auto;padding:0 16px 64px}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.small{font-size:.86rem;color:var(--ink2)}
+.tiny{font-size:.78rem;color:var(--ink3)}
+
+/* ---------- intro ---------- */
+.intro{padding:26px 0 6px}
+.intro h1{font-size:clamp(1.45rem,4.5vw,2.05rem);line-height:1.25;margin:0 0 8px;font-weight:800;letter-spacing:-.01em}
+.intro p{margin:0;color:var(--ink2);max-width:46em}
+.intro b{color:var(--ink)}
+
+/* ---------- tabs ---------- */
+.tabs{position:sticky;top:0;z-index:20;background:var(--bg);padding:14px 0 10px;display:flex;gap:8px;flex-wrap:wrap}
+.tab{border:1px solid var(--line);background:var(--surface);color:var(--ink2);border-radius:999px;padding:8px 18px;font-weight:600;min-height:2.5rem}
+.tab[aria-selected="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tab:focus-visible,.btn:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.panel{display:none}
+.panel.on{display:block}
+
+/* ---------- cards & layout ---------- */
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:18px;margin:14px 0}
+.card h2{margin:0 0 6px;font-size:1.18rem;line-height:1.35}
+.card h3{margin:18px 0 6px;font-size:1rem}
+.card p{margin:6px 0}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+@media (max-width:760px){.grid2,.grid3{grid-template-columns:1fr}}
+.note{background:var(--warn-bg);border-radius:8px;padding:12px 14px;font-size:.92rem;margin:12px 0}
+.note p{margin:4px 0}
+.okbox{background:var(--accent-soft);border-radius:8px;padding:12px 14px;font-size:.92rem;margin:12px 0}
+.tag{display:inline-block;font-size:.74rem;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--surface2);color:var(--ink2);vertical-align:2px;margin-left:6px}
+.tag.hot{background:var(--accent);color:var(--accent-ink)}
+.tag.flow{background:var(--warn-bg);color:var(--warn)}
+
+/* ---------- forms ---------- */
+label.fl{display:block;font-size:.86rem;font-weight:600;color:var(--ink2);margin:12px 0 4px}
+input[type="number"],input[type="text"],select,textarea{width:100%;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);padding:8px 10px}
+textarea{font:inherit;resize:vertical}
+.btn{display:inline-block;border:1px solid var(--ink);background:var(--ink);color:var(--bg);border-radius:8px;padding:9px 20px;font-weight:700;min-height:2.75rem}
+.btn.acc{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+.btn.sm{padding:5px 12px;min-height:2.25rem;font-size:.88rem}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btnrow{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+fieldset{border:1px solid var(--line);border-radius:10px;margin:14px 0;padding:6px 16px 14px}
+legend{font-weight:700;padding:0 6px}
+.radio-line{display:flex;align-items:center;gap:8px;padding:7px 0;min-height:2.5rem;cursor:pointer}
+.radio-line input{width:1.15rem;height:1.15rem;accent-color:var(--accent)}
+
+/* ---------- flow ---------- */
+.progress{height:8px;background:var(--surface2);border-radius:99px;overflow:hidden;margin:10px 0 4px}
+.progress>i{display:block;height:100%;background:var(--accent);width:0;transition:width .25s ease}
+@media (prefers-reduced-motion: reduce){.progress>i{transition:none}}
+.duel{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:12px}
+@media (max-width:640px){.duel{grid-template-columns:1fr}}
+.pick{border:2px solid var(--line);border-radius:10px;padding:16px;background:var(--surface);text-align:left;width:100%;color:var(--ink)}
+.pick:hover{border-color:var(--accent)}
+.pick .side{font-size:.8rem;font-weight:700;color:var(--accent);letter-spacing:.06em}
+.pick .val{font-family:var(--mono);font-size:2rem;font-weight:700;line-height:1.15;margin:4px 0}
+.pick .sub{font-size:.86rem;color:var(--ink2)}
+.bigresult{font-family:var(--mono);font-size:clamp(2.2rem,8vw,3.2rem);font-weight:800;line-height:1.1;color:var(--accent)}
+table.hist{width:100%;border-collapse:collapse;font-size:.9rem;margin-top:8px}
+table.hist th,table.hist td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left}
+table.hist td.n,table.hist th.n{text-align:right;font-family:var(--mono)}
+
+/* ---------- tables ---------- */
+.twrap{overflow-x:auto}
+table.pro{width:100%;border-collapse:collapse;font-size:.92rem;min-width:560px}
+table.pro th,table.pro td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+table.pro th{color:var(--ink2);font-size:.8rem}
+table.pro td.n,table.pro th.n{text-align:right;font-family:var(--mono)}
+table.pro tr.hl td{background:var(--accent-soft)}
+a{color:var(--accent)}
+.src{font-size:.8rem;color:var(--ink3)}
+.src a{color:var(--ink2)}
+
+/* ---------- archive / log ---------- */
+.arch-item{border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin:10px 0;background:var(--surface)}
+.arch-item .t{font-weight:700}
+.empty{border:1px dashed var(--line);border-radius:10px;padding:22px;text-align:center;color:var(--ink3)}
+#logDrawer{display:none;position:fixed;inset:auto 0 0 0;max-height:72vh;overflow:auto;background:var(--surface);border-top:2px solid var(--accent);z-index:50;padding:16px;box-shadow:0 -12px 32px rgba(0,0,0,.25)}
+#logDrawer.on{display:block}
+#logDrawer pre{font-family:var(--mono);font-size:.76rem;white-space:pre-wrap;word-break:break-all;background:var(--surface2);border-radius:8px;padding:10px;max-height:30vh;overflow:auto}
+footer{margin-top:34px;padding-top:14px;border-top:1px solid var(--line);color:var(--ink3);font-size:.8rem}
+footer .dot{cursor:default;user-select:none}
+.kbd{font-family:var(--mono);background:var(--surface2);border:1px solid var(--line);border-radius:4px;padding:0 5px;font-size:.85em}
+ol.steps{margin:6px 0;padding-left:1.4em}
+ol.steps li{margin:5px 0}
+ul.tight{margin:6px 0;padding-left:1.3em}
+ul.tight li{margin:4px 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="intro">
+    <h1>找到只属于你的灵敏度</h1>
+    <p>不抄作业，用<b>二分逼近（PSA）流程</b>测出你手自己的答案：每轮只在两个灵敏度里选更顺手的那个，七轮收敛到你的生理甜点。FPS 按 <span class="mono">cm/360°</span> 跨游戏通用；英雄联盟是 MOBA，走完全不同的光标＋镜头逻辑，单独一套。职业选手数据只作参照系，不作标准答案。</p>
+  </div>
+
+  <nav class="tabs" role="tablist" aria-label="功能">
+    <button class="tab" role="tab" id="tab-flow" aria-selected="true" aria-controls="panel-flow" data-tab="flow">调试流程</button>
+    <button class="tab" role="tab" id="tab-conv" aria-selected="false" aria-controls="panel-conv" data-tab="conv">跨游戏换算</button>
+    <button class="tab" role="tab" id="tab-pro" aria-selected="false" aria-controls="panel-pro" data-tab="pro">职业选手</button>
+    <button class="tab" role="tab" id="tab-arch" aria-selected="false" aria-controls="panel-arch" data-tab="arch">我的档案</button>
+  </nav>
+
+  <!-- ==================== FLOW ==================== -->
+  <section class="panel on" id="panel-flow" role="tabpanel" aria-labelledby="tab-flow">
+
+    <div class="card" id="precheck">
+      <h2>开始前：先把变量锁死（2 分钟）</h2>
+      <p class="small">灵敏度测不准，十有八九不是手的问题，是这些变量在飘：</p>
+      <ul class="tight">
+        <li><b>Windows 指针速度 6/11</b>，关掉「提高指针精确度」（鼠标加速）。开了加速，同样的手速每次转的角度都不一样，测什么都是错的。</li>
+        <li><b>游戏内开原始输入（Raw Input）</b>（有这个选项的游戏）；轮询率 <span class="mono">1000Hz</span> 起步。</li>
+        <li><b>全程同一块垫子、同一坐姿</b>，手热身 5 分钟再测，别打完四小时排位再来测——疲劳会把结果往低了带。</li>
+        <li>测试期间<b>只改灵敏度一个变量</b>：DPI、分辨率、FOV 都别动。</li>
+      </ul>
+    </div>
+
+    <div class="card" id="flowSetup">
+      <h2>第 0 步：选游戏、定起点</h2>
+      <label class="fl" for="fGame">游戏</label>
+      <select id="fGame"></select>
+      <p class="small" id="fGameNote"></p>
+      <div id="fpsSetup">
+        <div class="grid2">
+          <div>
+            <label class="fl" for="fDpi">鼠标 DPI</label>
+            <input type="number" id="fDpi" value="800" min="100" max="6400" step="50" inputmode="numeric">
+          </div>
+          <div id="yawWrap">
+            <label class="fl" for="fYaw">CS2 的 m_yaw（改过才需要动）</label>
+            <input type="number" id="fYaw" value="0.022" min="0.001" max="0.1" step="0.001" inputmode="decimal">
+            <p class="tiny">默认 <span class="mono">0.022</span>。改过 yaw 的话：<b>PSA 流程照样有用</b>（它凭手感二分，不依赖 yaw）；但 cm/360 和换算必须填你的真实值才准。例：<span class="mono">0.023</span> 比默认快约 4.5%。</p>
+          </div>
+        </div>
+        <fieldset>
+          <legend>起点怎么定</legend>
+          <label class="radio-line"><input type="radio" name="baseMode" value="current" checked> 用我现在的灵敏度当起点（推荐）</label>
+          <div id="curWrap">
+            <label class="fl" for="fBase">我现在的游戏内灵敏度</label>
+            <input type="number" id="fBase" value="1.00" min="0.01" max="100" step="0.01" inputmode="decimal">
+          </div>
+          <label class="radio-line"><input type="radio" name="baseMode" value="pad"> 用垫子估算：一整垫横扫刚好转 360°</label>
+          <div id="padWrap" style="display:none">
+            <label class="fl" for="fPad">你实际会用到的垫子宽度（cm）</label>
+            <input type="number" id="fPad" value="40" min="15" max="100" step="1" inputmode="numeric">
+            <p class="tiny" id="padHint"></p>
+          </div>
+        </fieldset>
+      </div>
+      <div id="lolSetup" style="display:none">
+        <div class="grid2">
+          <div>
+            <label class="fl" for="fLolDpi">你现在的 DPI</label>
+            <input type="number" id="fLolDpi" value="1200" min="400" max="4000" step="100" inputmode="numeric">
+            <p class="tiny">职业中位约 <span class="mono">1200–1600 DPI</span>。流程分<b>三阶段</b>：先测 DPI（游戏外），再测游戏内鼠标速度滑条，最后测镜头速度滑条——游戏内外一起定版，不是只调 DPI。</p>
+          </div>
+          <div>
+            <label class="fl" for="fLolRole">你的位置（只影响结果页建议）</label>
+            <select id="fLolRole">
+              <option value="mid">中单</option><option value="adc">ADC</option><option value="top">上单</option>
+              <option value="jungle">打野</option><option value="support">辅助</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid2">
+          <div>
+            <label class="fl" for="fLolMouse">你现在的游戏内鼠标速度（0–100）</label>
+            <input type="number" id="fLolMouse" value="50" min="0" max="100" step="1" inputmode="numeric">
+            <p class="tiny">ESC → 游戏 → 鼠标速度。第二阶段在这条滑条上二分：它和 DPI 相乘决定光标速度，<span class="mono">50</span> = 1:1 不跳像素，高于 50 靠插值放大。</p>
+          </div>
+          <div>
+            <label class="fl" for="fLolCam">你现在的镜头移动速度 · 鼠标（0–100）</label>
+            <input type="number" id="fLolCam" value="50" min="0" max="100" step="1" inputmode="numeric">
+            <p class="tiny">ESC → 游戏 → 镜头控制。第三阶段单独定它：只管边缘推镜 / 拖镜快慢，和光标点选无关，所以必须分开测。</p>
+          </div>
+        </div>
+      </div>
+      <div class="btnrow">
+        <button class="btn acc" id="btnStart">开始七轮调试</button>
+        <button class="btn ghost" id="btnResetFlow" style="display:none">重新开始</button>
+      </div>
+      <p class="small" id="flowErr" style="color:var(--bad)"></p>
+    </div>
+
+    <div class="card" id="flowRun" style="display:none">
+      <h2 id="roundTitle">第 1 / 7 轮</h2>
+      <div class="progress" aria-hidden="true"><i id="progBar"></i></div>
+      <p class="small" id="roundRange"></p>
+      <p id="roundDrill"></p>
+      <div class="duel">
+        <button class="pick" id="pickLow">
+          <span class="side">低 · 更稳</span>
+          <span class="val" id="lowVal">—</span>
+          <span class="sub" id="lowSub"></span>
+        </button>
+        <button class="pick" id="pickHigh">
+          <span class="side">高 · 更快</span>
+          <span class="val" id="highVal">—</span>
+          <span class="sub" id="highSub"></span>
+        </button>
+      </div>
+      <p class="small">两个值各测 60–90 秒，<b>同一套动作</b>，选「点杀更准、跟枪更稳」的那个。判断标准看下方每轮提示。实在分不出，点下面这个——区间会向中间收，不硬逼你选。</p>
+      <div class="btnrow">
+        <button class="btn ghost" id="btnTie">两个差不多</button>
+        <button class="btn ghost" id="btnUndo">撤销上一轮</button>
+      </div>
+      <div id="histWrap" style="display:none">
+        <h3>已选记录</h3>
+        <table class="hist"><thead><tr><th>轮</th><th class="n">低</th><th class="n">高</th><th>你选了</th></tr></thead><tbody id="histBody"></tbody></table>
+      </div>
+    </div>
+
+    <div class="card" id="flowResult" style="display:none">
+      <h2>你的结果</h2>
+      <p class="small" id="resGameLine"></p>
+      <div class="bigresult" id="resMain">—</div>
+      <p id="resDetail"></p>
+      <div id="resExtra"></div>
+      <h3>14 天锁定协议（结果准不准，两周后见分晓）</h3>
+      <ol class="steps" id="lockList">
+        <li><b>第 1–3 天</b>：只打训练场 / 死斗 / 人机，不排位。手感别扭是正常的，肌肉记忆在重写，<b>不许改</b>。</li>
+        <li><b>第 4–10 天</b>：正常打。只记录一个指标：甩枪是经常<b>过头</b>还是经常<b>不到位</b>？</li>
+        <li><b>第 11–14 天</b>：如果过头 / 不到位出现在一半以上对局，只允许在结果值基础上微调 <span class="mono">±5%</span> 再测一轮；否则就此定版，三个月内别再动。</li>
+      </ol>
+      <p class="small">频繁换灵敏度是上分最大的隐形税：每次换，手都要重新校准 3–7 天。</p>
+      <div class="btnrow">
+        <button class="btn acc" id="btnSaveArch">存进我的档案</button>
+        <button class="btn" id="btnCopyRes">复制结果</button>
+        <button class="btn ghost" id="btnAgain">再测一次</button>
+      </div>
+      <p class="small" id="resMsg"></p>
+    </div>
+  </section>
+
+  <!-- ==================== CONVERTER ==================== -->
+  <section class="panel" id="panel-conv" role="tabpanel" aria-labelledby="tab-conv">
+    <div class="card">
+      <h2>FPS 跨游戏换算（按 cm/360° 对齐手感）</h2>
+      <p class="small">原理：每款游戏每个鼠标计数转的角度（yaw）不同，所以数字不能直接抄。<span class="mono">cm/360° = 914.4 ÷ (DPI × 灵敏度 × yaw)</span> 是唯一跨游戏不变的量，换算就是保住它。改过 CS2 的 <span class="mono">m_yaw</span>，在下面填真实值，整表跟着变。</p>
+      <div class="grid3">
+        <div>
+          <label class="fl" for="cFrom">从哪个游戏</label>
+          <select id="cFrom"></select>
+        </div>
+        <div>
+          <label class="fl" for="cSens">该游戏的灵敏度</label>
+          <input type="number" id="cSens" value="1.00" min="0.01" max="100" step="0.01" inputmode="decimal">
+        </div>
+        <div>
+          <label class="fl" for="cDpi">DPI</label>
+          <input type="number" id="cDpi" value="800" min="100" max="6400" step="50" inputmode="numeric">
+        </div>
+      </div>
+      <div id="cYawWrap">
+        <label class="fl" for="cYaw">CS2 的 m_yaw（源或目标是 CS2 时生效）</label>
+        <input type="number" id="cYaw" value="0.022" min="0.001" max="0.1" step="0.001" inputmode="decimal">
+        <p class="tiny">和职业选手比 eDPI 时注意：公开数据全部按默认 <span class="mono">0.022</span> 统计。你改了 yaw，本页会自动把你的数值<b>折算成默认 yaw 下的等效 eDPI</b> 再对照，否则会比错约 4.5%（以 0.023 计）。</p>
+      </div>
+      <p style="margin-top:14px">你的手感基准：<b class="mono" id="cCm" style="font-size:1.25rem">—</b> <span class="small">cm 转一整圈</span></p>
+      <div class="twrap"><table class="pro"><thead><tr><th>目标游戏</th><th class="n">应填灵敏度</th><th class="n">eDPI</th><th>说明</th></tr></thead><tbody id="cBody"></tbody></table></div>
+      <div class="note">
+        <p><b>三角洲行动 / PUBG / 战区不在这张表里，不是漏了：</b></p>
+        <p>· <b>三角洲</b>：官方没公布 yaw，社区实测分两派（0.022 与 0.01，相差 2.2 倍），选边就是赌博。校准法：到新游戏里用「一整垫横扫 = 转 360°」实测，调到和你老游戏同样的垫子距离转满一圈，手感即对齐。</p>
+        <p>· <b>PUBG</b>：常规灵敏度滑条非线性、且每个倍镜独立倍率，没有固定 yaw 可算；只能走调试流程定常规值，再逐倍镜递减。</p>
+        <p>· <b>战区（CoD）</b>：同样没有官方公布的固定 yaw 口径，且 ADS 有独立倍率体系，换算数字不可靠，走流程。</p>
+        <p>· <b>堡垒之夜</b>：表里的值是按职业中位数据反推的约值（<span class="mono">0.005555°/1%</span>），到游戏里请用一垫 360° 法复核一次。</p>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>英雄联盟：没有 cm/360，只有「横穿屏幕要几厘米」</h2>
+      <p class="small">MOBA 是光标游戏：鼠标管的是<b>点得准不准</b>和<b>镜头移得快不快</b>，不存在转身角度。硬套 FPS 换算只会得到假数字。这里用 MOBA 的真实指标：光标横穿整块屏幕需要移动多少厘米——越小越快、越大越稳。</p>
+      <div class="grid3">
+        <div>
+          <label class="fl" for="lDpi">DPI</label>
+          <input type="number" id="lDpi" value="1600" min="200" max="6400" step="100" inputmode="numeric">
+        </div>
+        <div>
+          <label class="fl" for="lMouse">游戏内鼠标速度（0–100）</label>
+          <input type="number" id="lMouse" value="50" min="0" max="100" step="1" inputmode="numeric">
+        </div>
+        <div>
+          <label class="fl" for="lRes">你的分辨率宽度（px）</label>
+          <select id="lRes"><option value="1920">1920（1080p）</option><option value="2560">2560（1440p）</option><option value="3840">3840（4K）</option></select>
+        </div>
+      </div>
+      <p style="margin-top:12px">横穿屏幕：<b class="mono" id="lCross" style="font-size:1.25rem">—</b> <span class="small" id="lVerdict"></span></p>
+      <ul class="tight small">
+        <li>鼠标速度 <span class="mono">50</span> = 1:1 原始比例，不跳像素；高于 50 游戏会插值跳格，补刀点小兵容易点偏——<b>多数职业选手锁 50，只改 DPI</b>。</li>
+        <li>镜头移动速度（鼠标）是独立滑条，管边缘推镜 / 拖镜速度，和光标速度无关；职业中位同样是 <span class="mono">50</span>。「调试流程」的 LOL 第三阶段会单独实测这条滑条，键盘镜头速度再以它的结果同值起步。</li>
+        <li>对照：职业中位约 <span class="mono">1200–1600 DPI</span>、鼠标 / 镜头速度 <span class="mono">50 / 50</span>（统计口径见职业选手页）。</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- ==================== PROS ==================== -->
+  <section class="panel" id="panel-pro" role="tabpanel" aria-labelledby="tab-pro">
+    <div class="card">
+      <h2>先说清：职业数据怎么用</h2>
+      <p>职业选手的灵敏度跨度极大（下面 CS2 从 640 到 1236 eDPI，差近一倍），因为它跟着<b>打法、手长臂长、垫子大小</b>走。正确用法是看自己落在哪个区间、离中位多远，而不是抄某个人的数字。选手会改设置，以下为建页时查到的公开数据快照，来源在每节末尾。</p>
+    </div>
+
+    <div class="card">
+      <h2>CS2 <span class="tag">yaw 0.022</span></h2>
+      <p class="small">职业中位约 <span class="mono">800–830 eDPI</span>（约 50–52 cm/360），半数选手落在 704–960 之间。</p>
+      <div class="twrap"><table class="pro"><thead><tr><th>选手</th><th>定位</th><th class="n">DPI</th><th class="n">灵敏度</th><th class="n">eDPI</th><th class="n">cm/360</th><th>风格注脚</th></tr></thead><tbody>
+        <tr><td><b>NiKo</b></td><td>步枪</td><td class="n">800</td><td class="n">0.80</td><td class="n">640</td><td class="n">65.0</td><td>低敏代表，靠预瞄和定位精度吃饭</td></tr>
+        <tr><td><b>ropz</b></td><td>步枪</td><td class="n">400</td><td class="n">1.77</td><td class="n">708</td><td class="n">58.7</td><td>稳健中低敏</td></tr>
+        <tr><td><b>ZywOo</b></td><td>狙 / 步枪</td><td class="n">400</td><td class="n">1.90</td><td class="n">760</td><td class="n">54.7</td><td>接近中位的全能点</td></tr>
+        <tr><td><b>sh1ro</b></td><td>狙</td><td class="n">800</td><td class="n">1.04</td><td class="n">832</td><td class="n">50.0</td><td>正中中位</td></tr>
+        <tr><td><b>m0NESY</b></td><td>狙</td><td class="n">400</td><td class="n">2.30</td><td class="n">920</td><td class="n">45.2</td><td>偏快的激进甩狙</td></tr>
+        <tr><td><b>donk</b></td><td>步枪突破</td><td class="n">800</td><td class="n">1.25</td><td class="n">1000</td><td class="n">41.6</td><td>高敏突破，近距离转火快</td></tr>
+        <tr><td><b>s1mple</b></td><td>狙 / 步枪</td><td class="n">400</td><td class="n">3.09</td><td class="n">1236</td><td class="n">33.6</td><td>全表最快，天赋型高敏，别轻易学</td></tr>
+      </tbody></table></div>
+      <p class="src">来源：ProSettings 选手页及多家汇总（tradeit.gg、turbosmurfs.gg 等）交叉核对，2026 年下半年数据；NiKo 近期在 0.80–0.90 间调整过，取 0.80 一版。开镜（zoom）灵敏度多数人保持 1.00。</p>
+      <div id="myCsCompare"></div>
+    </div>
+
+    <div class="card">
+      <h2>无畏契约 VALORANT <span class="tag">yaw 0.07</span></h2>
+      <p class="small">节奏比 CS2 慢、爆头线更固定，职业 eDPI 集中在 <span class="mono">200–320</span>（约 41–65 cm/360）。换算口诀：CS2 灵敏度 ÷ 3.18 ≈ 瓦的灵敏度。</p>
+      <div class="twrap"><table class="pro"><thead><tr><th>选手</th><th class="n">DPI</th><th class="n">灵敏度</th><th class="n">eDPI</th><th class="n">cm/360</th></tr></thead><tbody>
+        <tr><td><b>Demon1</b></td><td class="n">1600</td><td class="n">0.10</td><td class="n">160</td><td class="n">81.6</td></tr>
+        <tr><td><b>TenZ</b></td><td class="n">1600</td><td class="n">0.14</td><td class="n">224</td><td class="n">58.3</td></tr>
+        <tr><td><b>Less</b></td><td class="n">800</td><td class="n">0.32</td><td class="n">256</td><td class="n">51.0</td></tr>
+        <tr><td><b>zekken</b></td><td class="n">1600</td><td class="n">0.175</td><td class="n">280</td><td class="n">46.7</td></tr>
+        <tr><td><b>Derke</b></td><td class="n">400</td><td class="n">0.74</td><td class="n">296</td><td class="n">44.1</td></tr>
+        <tr><td><b>aspas</b></td><td class="n">800</td><td class="n">0.40</td><td class="n">320</td><td class="n">40.8</td></tr>
+      </tbody></table></div>
+      <p class="src">来源：ProSettings 选手页汇总（多家 eDPI 计算站交叉核对）。TenZ 已退役转主播，数值为其近期公开值。</p>
+    </div>
+
+    <div class="card">
+      <h2>英雄联盟 LOL <span class="tag">MOBA · 无 yaw</span></h2>
+      <p class="small">统计口径：130 名被追踪职业选手——<b>DPI 中位 1200</b>（均值 1355，最常见 800 / 1600），<b>鼠标速度中位 50</b>，<b>镜头速度中位 50</b>，98% 用 1920×1080。多数人两条滑条都锁 50，只改 DPI。</p>
+      <div class="twrap"><table class="pro"><thead><tr><th>选手</th><th>位置</th><th class="n">DPI</th><th class="n">鼠标速度</th><th class="n">镜头速度</th><th>注脚</th></tr></thead><tbody>
+        <tr><td><b>Faker</b>（T1）</td><td>中单</td><td class="n">1600</td><td class="n">65</td><td class="n">65</td><td>ProSettings 现行值；两条同值是他的习惯</td></tr>
+        <tr><td><b>ShowMaker</b>（DK）</td><td>中单</td><td class="n">1600</td><td class="n">50</td><td class="n">50</td><td>标准中位模板</td></tr>
+        <tr><td><b>Caps</b>（G2）</td><td>中单</td><td class="n">1600</td><td class="n">50</td><td class="n">50</td><td>另有汇总记 3200 DPI，选手会改</td></tr>
+        <tr><td><b>Ruler</b>（JDG）</td><td>ADC</td><td class="n">1600</td><td class="n">45</td><td class="n">50</td><td>ADC 里偏稳的一档，走 A 精度优先</td></tr>
+        <tr><td><b>Gumayusi</b>（T1）</td><td>ADC</td><td class="n">1600</td><td class="n">45</td><td class="n">50</td><td>与 Ruler 同档</td></tr>
+        <tr><td><b>Keria</b>（T1）</td><td>辅助</td><td class="n">1800</td><td class="n">40</td><td class="n">50</td><td>高 DPI 配低滑条，手腕流</td></tr>
+      </tbody></table></div>
+      <div class="note"><p><b>关于 Faker 的 3500 DPI：</b>网上大量老文章写他 3500 DPI，那是多年前的旧数据；ProSettings 现行页面（2026 年 2 月更新）已改为 <span class="mono">1600 DPI / 65 / 65</span>。另有部分站点记 1800 DPI、鼠标速度 80–85——选手本人经常微调，<b>以 1600–1800 DPI、速度 50–85 这个区间理解他，不要咬死一个数</b>。LOL 职业数据各家口径差异比 FPS 大得多，本表已按可交叉验证的版本取舍。</p></div>
+      <p class="src">来源：ProSettings.net 选手页（Faker 页 2026-02 更新）、esportsettings.com 130 名选手统计、T1 全队设置汇总交叉核对。</p>
+    </div>
+
+    <div class="card">
+      <h2>其他游戏的职业区间（定起点用）</h2>
+      <ul class="tight">
+        <li><b>Apex 英雄</b>：与 CS2 同源（yaw 0.022），灵敏度数字可 1:1 参考 CS2；职业多在 <span class="mono">800–1600 eDPI</span>，ADS 普遍每倍镜 1.0 或按倍镜微降。身法游戏转身需求高，区间整体比 CS2 略快。</li>
+        <li><b>守望先锋 2</b>：yaw 0.0066，800 DPI 下常见灵敏度 <span class="mono">3–6</span>（约 29–58 cm/360）；命中扫描位偏低、源氏 / 猎空等机动位明显偏高。开镜相对灵敏度：安娜 / 黑百合 <span class="mono">37.89%</span>、艾什 <span class="mono">51.47%</span> 是社区公认的 1:1 视角值。</li>
+        <li><b>三角洲行动</b>：职业与高分段公开数据少且 yaw 无定论，起点建议用一垫 360° 法实测后走流程，别抄任何「换算值」。</li>
+        <li><b>PUBG</b>：常规灵敏度职业多在 <span class="mono">35–50</span> 区间（滑条值），倍镜从红点到 8 倍逐档递减是通行做法，具体以流程实测为准。</li>
+        <li><b>堡垒之夜</b>：X/Y 轴职业中位约 <span class="mono">8%–12%</span>（800–1600 DPI），编辑 / 搭建需要快转身，整体 cm/360 比战术射击短得多。</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- ==================== ARCHIVE ==================== -->
+  <section class="panel" id="panel-arch" role="tabpanel" aria-labelledby="tab-arch">
+    <div class="card">
+      <h2>我的档案</h2>
+      <p class="small">这是<b>静态分享版</b>：没有服务器，档案只存在<b>你打开着的这个页面里</b>，关掉页面就清空。要长期保存，点「导出档案」把 JSON 文件存到自己设备上，下次打开再「导入档案」读回来——你的数据只经过你自己的手。</p>
+      <div class="btnrow">
+        <button class="btn" id="btnExport">导出档案（JSON）</button>
+        <button class="btn ghost" id="btnImport">导入档案</button>
+        <input type="file" id="fileImport" accept=".json,application/json" style="display:none">
+      </div>
+      <p class="small" id="archMsg"></p>
+      <div id="archList"></div>
+    </div>
+  </section>
+
+  <footer>
+    <p>静态分享版 · 无服务器、无账号，计算全部在本页完成。职业数据为建页时公开快照，选手改设置后以 ProSettings 等源站为准。<span class="dot" id="footDot" title="">·</span></p>
+  </footer>
+</div>
+
+<!-- hidden log drawer -->
+<div id="logDrawer" role="dialog" aria-label="诊断日志">
+  <h2 style="margin:0 0 4px;font-size:1.05rem">诊断日志（隐藏）</h2>
+  <p class="small" style="margin:4px 0">记录本页运行中的关键动作与报错，只存在当前页面内存里。页面出问题时，把日志复制下来发给维护者，就能定位是哪一步坏的。</p>
+  <h3 style="margin:12px 0 4px;font-size:.95rem">报告问题</h3>
+  <label class="fl" for="bugWhere">在哪一步出的问题</label>
+  <input type="text" id="bugWhere" placeholder="例：换算器选三角洲时 / 第 3 轮点选没反应">
+  <label class="fl" for="bugDesc">具体现象</label>
+  <textarea id="bugDesc" rows="3" placeholder="看到的数字、报错、和你预期的差别……"></textarea>
+  <div class="btnrow">
+    <button class="btn sm acc" id="btnBug">记入日志</button>
+    <button class="btn sm" id="btnCopyLog">复制全部日志</button>
+    <button class="btn sm ghost" id="btnDlLog">下载日志</button>
+    <button class="btn sm ghost" id="btnCloseLog">关闭</button>
+  </div>
+  <p class="small" id="logMsg"></p>
+  <pre id="logPre"></pre>
+</div>
+
+<script>
+"use strict";
+/* ============ hidden log (in-memory only) ============ */
+var LOG=[];
+function logEv(type,msg){
+  LOG.push({t:new Date().toISOString(),type:type,msg:String(msg)});
+  if(LOG.length>400) LOG.shift();
+  var pre=document.getElementById("logPre");
+  if(pre&&document.getElementById("logDrawer").classList.contains("on")) renderLog();
+}
+function renderLog(){
+  document.getElementById("logPre").textContent=LOG.map(function(e){return e.t+" ["+e.type+"] "+e.msg;}).join("\n")||"（暂无记录）";
+}
+window.addEventListener("error",function(e){ logEv("error",(e.message||"unknown")+" @"+(e.lineno||"?")); });
+logEv("boot","page loaded, static share build");
+
+/* open log: Ctrl+Shift+L, or triple-click the footer dot, or #log hash */
+var dotClicks=0,dotTimer=null;
+document.getElementById("footDot").addEventListener("click",function(){
+  dotClicks++; clearTimeout(dotTimer); dotTimer=setTimeout(function(){dotClicks=0;},900);
+  if(dotClicks>=3){ dotClicks=0; openLog(); }
+});
+document.addEventListener("keydown",function(e){
+  if(e.ctrlKey&&e.shiftKey&&(e.key==="L"||e.key==="l")){ e.preventDefault(); toggleLog(); }
+});
+function openLog(){ document.getElementById("logDrawer").classList.add("on"); renderLog(); }
+function toggleLog(){ var d=document.getElementById("logDrawer"); d.classList.toggle("on"); if(d.classList.contains("on")) renderLog(); }
+if(location.hash==="#log") openLog();
+document.getElementById("btnCloseLog").addEventListener("click",function(){ document.getElementById("logDrawer").classList.remove("on"); });
+document.getElementById("btnBug").addEventListener("click",function(){
+  var w=document.getElementById("bugWhere").value.trim(), d=document.getElementById("bugDesc").value.trim();
+  if(!w&&!d){ document.getElementById("logMsg").textContent="先写一句现象再记入。"; return; }
+  logEv("report","位置: "+(w||"未填")+" | 现象: "+(d||"未填"));
+  document.getElementById("logMsg").textContent="已记入日志（第 "+LOG.length+" 条）。出问题时点「复制全部日志」发给维护者即可。";
+  document.getElementById("bugWhere").value=""; document.getElementById("bugDesc").value=""; renderLog();
+});
+function copyText(txt,msgEl,doneMsg){
+  function done(){ if(msgEl) msgEl.textContent=doneMsg; }
+  if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(txt).then(done,function(){ fallback(); }); }
+  else fallback();
+  function fallback(){
+    var ta=document.createElement("textarea"); ta.value=txt; ta.style.position="fixed"; ta.style.opacity="0";
+    document.body.appendChild(ta); ta.select(); try{ document.execCommand("copy"); done(); }catch(e){ if(msgEl) msgEl.textContent="复制失败，请手动选择文本复制。"; }
+    document.body.removeChild(ta);
+  }
+}
+document.getElementById("btnCopyLog").addEventListener("click",function(){
+  copyText(LOG.map(function(e){return e.t+" ["+e.type+"] "+e.msg;}).join("\n"),document.getElementById("logMsg"),"日志已复制。");
+});
+document.getElementById("btnDlLog").addEventListener("click",function(){
+  download("sens-lab-log.txt",LOG.map(function(e){return e.t+" ["+e.type+"] "+e.msg;}).join("\n"),"text/plain");
+});
+function download(name,content,mime){
+  var blob=new Blob([content],{type:mime||"application/json"});
+  var a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=name;
+  document.body.appendChild(a); a.click();
+  setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); },400);
+}
+
+/* ============ game data ============ */
+/* yaw = degrees per mouse count at sens 1. convertible=false -> flow only */
+var GAMES={
+  cs2:     {name:"CS2", yaw:0.022, convertible:true, dec:2, defBase:1.00, unit:"",
+            drillPlace:"训练图 / 死斗服", ads:"开镜（zoom）灵敏度先保持 1.00；AWP 觉得甩过头再试 0.90–0.95，别低于 0.85。"},
+  valorant:{name:"无畏契约 VALORANT", yaw:0.07, convertible:true, dec:3, defBase:0.35, unit:"",
+            drillPlace:"训练场 + 死斗", ads:"ADS 与开镜灵敏度先都保持 1.00，与腰射同手感起步。"},
+  apex:    {name:"Apex 英雄", yaw:0.022, convertible:true, dec:2, defBase:1.20, unit:"",
+            drillPlace:"射击场 / 控制模式", ads:"ADS 先全倍镜 1.0；高倍镜（3x 以上）跟不上目标时单独 +0.1，别动腰射。"},
+  ow2:     {name:"守望先锋 2", yaw:0.0066, convertible:true, dec:2, defBase:4.50, unit:"",
+            drillPlace:"训练场 / 自定义跟枪图", ads:"开镜相对灵敏度：安娜 / 黑百合 37.89%、艾什 51.47%（社区公认 1:1 视角值）。"},
+  fortnite:{name:"堡垒之夜 Fortnite", yaw:0.005555, convertible:true, approx:true, dec:1, defBase:10.0, unit:"%",
+            drillPlace:"创意瞄准图", ads:"瞄准（ADS）灵敏度常见为主灵敏度的 45%–60%，先取 50% 再按 ±5% 试。X/Y 轴先保持相同。"},
+  delta:   {name:"三角洲行动", yaw:null, convertible:false, dec:2, defBase:30, unit:"",
+            drillPlace:"靶场 / 烽火地带人机", ads:"开镜灵敏度先跟随腰射（同值或倍率 1.0），高倍镜逐档 −5% 试，找到不晃的最高档。"},
+  pubg:    {name:"PUBG", yaw:null, convertible:false, dec:0, defBase:45, unit:"",
+            drillPlace:"训练场", ads:"倍镜逐档递减：红点 / 全息以常规值起步，3 倍 −5、4 倍 −8、6 倍 −12、8 倍 −15 左右再实测修正（滑条点数）。"},
+  warzone: {name:"使命召唤：战区", yaw:null, convertible:false, dec:2, defBase:6.00, unit:"",
+            drillPlace:"射击场 / 机器人局", ads:"ADS 灵敏度倍率先 1.00（低倍）/ 0.90（高倍）起步，垂直 / 水平先保持一致。"}
+};
+var ORDER=["cs2","valorant","apex","ow2","fortnite","delta","pubg","warzone"];
+var DRILLS=[
+  "跟枪：左右横拉 strafing，准星咬住一个头部大小的点 20 秒——准星总被甩出点 = 太高；总追不上点 = 太低。",
+  "90° 定位：看向 A 点，快速甩到侧面 90° 的 B 点停住，连做 5 次——总停过头选低，总不到位选高。",
+  "跟枪复测：换个距离再咬点 20 秒，注意手腕是否发紧——发紧说明你在硬控，偏高。",
+  "中距离 flick：连续点 3 个不同角度的目标，只看第一枪落点，别修正第二枪。",
+  "微调：近距离小幅修正准星到头线，感受停得稳不稳——这一轮开始拼精度。",
+  "综合：把跟枪 + 90° 定位各做一组，哪个值让你「不用想」就选哪个。",
+  "决胜轮：两值差距已经很小，凭整体顺手程度选，选完锁定，别回头。"
+];
+function fmt(v,g){ return v.toFixed(GAMES[g].dec)+GAMES[g].unit; }
+function yawOf(g,customYaw){
+  if(g==="cs2") return (customYaw&&customYaw>0)?customYaw:0.022;
+  return GAMES[g].yaw;
+}
+function cm360(g,sens,dpi,customYaw){
+  var y=yawOf(g,customYaw); if(!y) return null;
+  return 914.4/(dpi*sens*y);
+}
+
+/* ============ tabs ============ */
+var tabs=document.querySelectorAll(".tab");
+tabs.forEach(function(t){
+  t.addEventListener("click",function(){
+    tabs.forEach(function(x){ x.setAttribute("aria-selected","false"); });
+    t.setAttribute("aria-selected","true");
+    document.querySelectorAll(".panel").forEach(function(p){ p.classList.remove("on"); });
+    document.getElementById("panel-"+t.getAttribute("data-tab")).classList.add("on");
+    logEv("nav","tab -> "+t.getAttribute("data-tab"));
+    window.scrollTo({top:0});
+  });
+});
+
+/* ============ flow setup ============ */
+var fGame=document.getElementById("fGame");
+ORDER.forEach(function(k){
+  var o=document.createElement("option"); o.value=k;
+  o.textContent=GAMES[k].name+(GAMES[k].convertible?"":"（仅流程）");
+  fGame.appendChild(o);
+});
+var lolOpt=document.createElement("option"); lolOpt.value="lol"; lolOpt.textContent="英雄联盟 LOL（MOBA 专用流程）"; fGame.appendChild(lolOpt);
+
+function isLol(){ return fGame.value==="lol"; }
+function syncSetup(){
+  var g=fGame.value, lol=isLol();
+  document.getElementById("fpsSetup").style.display=lol?"none":"";
+  document.getElementById("lolSetup").style.display=lol?"":"none";
+  document.getElementById("yawWrap").style.display=(!lol&&g==="cs2")?"":"none";
+  var note=document.getElementById("fGameNote");
+  if(lol) note.innerHTML="MOBA 没有转身角度：流程分<b>三阶段</b>二分——① DPI（游戏外）② 游戏内鼠标速度滑条 ③ 镜头移动速度滑条。游戏内的两条滑条同样实测出结果，不是给个固定 50 糊弄过去。";
+  else if(!GAMES[g].convertible) note.innerHTML="<b>"+GAMES[g].name+"</b> 没有可信的固定 yaw：流程照常跑（凭手感二分，与 yaw 无关），但不显示 cm/360、也不能跨游戏换算，结果页会给你实测校准法。";
+  else if(GAMES[g].approx) note.innerHTML="<b>"+GAMES[g].name+"</b> 的 cm/360 为按职业中位反推的约值，结果请用一垫 360° 法复核。";
+  else note.textContent="";
+  if(!lol){
+    var base=document.getElementById("fBase");
+    if(document.activeElement!==base) base.value=GAMES[g].defBase.toFixed(GAMES[g].dec);
+    syncPadHint();
+  }
+  document.getElementById("btnStart").textContent=lol?"开始三阶段调试（LOL 版）":"开始七轮调试";
+}
+function syncPadHint(){
+  var g=fGame.value;
+  var hint=document.getElementById("padHint");
+  if(!GAMES[g]||!GAMES[g].convertible){ hint.textContent="该游戏无固定 yaw，垫子估算不适用：请先在游戏里实测「一整垫横扫 = 360°」对应的灵敏度，再用上面「现在的灵敏度」模式开始。"; return; }
+  var dpi=parseFloat(document.getElementById("fDpi").value)||800;
+  var pad=parseFloat(document.getElementById("fPad").value)||40;
+  var yaw=yawOf(g,parseFloat(document.getElementById("fYaw").value));
+  var s=914.4/(dpi*pad*yaw);
+  hint.innerHTML="按当前 DPI 与垫子宽度，估算起点 ≈ <b class='mono'>"+fmt(s,g)+"</b>（一整垫 = 360°）。";
+}
+fGame.addEventListener("change",function(){ syncSetup(); logEv("flow","game -> "+fGame.value); });
+document.querySelectorAll("input[name=baseMode]").forEach(function(r){
+  r.addEventListener("change",function(){
+    var pad=document.querySelector("input[name=baseMode]:checked").value==="pad";
+    document.getElementById("padWrap").style.display=pad?"":"none";
+    document.getElementById("curWrap").style.display=pad?"none":"";
+  });
+});
+["fDpi","fPad","fYaw"].forEach(function(id){ document.getElementById(id).addEventListener("input",syncPadHint); });
+syncSetup();
+
+/* ============ flow engine ============ */
+var F=null; /* {kind:'fps'|'lol', game, dpi, yaw, lo, hi, round, hist:[], base} */
+function startFlow(){
+  var err=document.getElementById("flowErr"); err.textContent="";
+  if(isLol()){
+    var dpi=parseInt(document.getElementById("fLolDpi").value,10);
+    if(!(dpi>=200&&dpi<=8000)){ err.textContent="DPI 填 200–8000 之间的数。"; return; }
+    var ms0=parseInt(document.getElementById("fLolMouse").value,10);
+    var cam0=parseInt(document.getElementById("fLolCam").value,10);
+    if(!(ms0>=0&&ms0<=100)){ err.textContent="游戏内鼠标速度填 0–100 之间的数。"; return; }
+    if(!(cam0>=0&&cam0<=100)){ err.textContent="镜头移动速度填 0–100 之间的数。"; return; }
+    var dLo=Math.round(dpi*0.5/50)*50, dHi=Math.round(dpi*1.5/50)*50;
+    if(dHi-dLo<100){ dLo=Math.max(200,dpi-300); dHi=dpi+300; }
+    function clampS(v){ return Math.max(5,Math.min(95,v)); }
+    F={kind:"lol",game:"lol",dpi:dpi,base:dpi,round:1,hist:[],done:0,phase:0,results:{},mouse0:ms0,cam0:cam0,
+       phases:[
+         {key:"dpi",label:"鼠标 DPI（游戏外）",total:7,lo:dLo,hi:dHi},
+         {key:"mouse",label:"游戏内鼠标速度",total:3,lo:clampS(ms0-15),hi:clampS(ms0+15)},
+         {key:"cam",label:"游戏内镜头速度（鼠标）",total:4,lo:clampS(cam0-25),hi:clampS(cam0+25)}
+       ]};
+    F.totalRounds=14;
+    F.lo=F.phases[0].lo; F.hi=F.phases[0].hi;
+  }else{
+    var g=fGame.value;
+    var dpi2=parseFloat(document.getElementById("fDpi").value);
+    if(!(dpi2>=100&&dpi2<=6400)){ err.textContent="DPI 填 100–6400 之间的数。"; return; }
+    var base;
+    var mode=document.querySelector("input[name=baseMode]:checked").value;
+    if(mode==="pad"){
+      if(!GAMES[g].convertible){ err.textContent="该游戏不能用垫子估算，请切回「现在的灵敏度」模式，并先按结果页的方法实测出你的 360° 灵敏度。"; return; }
+      var pad=parseFloat(document.getElementById("fPad").value)||40;
+      base=914.4/(dpi2*pad*yawOf(g,parseFloat(document.getElementById("fYaw").value)));
+    }else{
+      base=parseFloat(document.getElementById("fBase").value);
+    }
+    if(!(base>0)){ err.textContent="起点灵敏度要大于 0。"; return; }
+    F={kind:"fps",game:g,dpi:dpi2,yaw:parseFloat(document.getElementById("fYaw").value)||0.022,
+       base:base,lo:base*0.5,hi:base*1.5,round:1,hist:[],done:0};
+  }
+  document.getElementById("flowSetup").style.display="none";
+  document.getElementById("precheck").style.display="none";
+  document.getElementById("flowResult").style.display="none";
+  document.getElementById("flowRun").style.display="";
+  document.getElementById("btnResetFlow").style.display="";
+  logEv("flow","start kind="+F.kind+" game="+F.game+" dpi="+F.dpi+" base="+F.base);
+  renderRound();
+}
+document.getElementById("btnStart").addEventListener("click",startFlow);
+document.getElementById("btnResetFlow").addEventListener("click",resetFlow);
+document.getElementById("btnAgain").addEventListener("click",resetFlow);
+function resetFlow(){
+  F=null;
+  document.getElementById("flowRun").style.display="none";
+  document.getElementById("flowResult").style.display="none";
+  document.getElementById("flowSetup").style.display="";
+  document.getElementById("precheck").style.display="";
+  document.getElementById("btnResetFlow").style.display="none";
+  logEv("flow","reset");
+}
+function valStr(v){
+  if(F.kind==="lol"){ return F.phases[F.phase].key==="dpi"? String(Math.round(v/10)*10) : String(Math.round(v)); }
+  return fmt(v,F.game);
+}
+function subStr(v){
+  if(F.kind==="lol"){
+    var key=F.phases[F.phase].key;
+    if(key==="dpi"){
+      var eff1=v*(F.mouse0/50);
+      return "横穿 1080p 屏幕 ≈ "+(1920/eff1*2.54).toFixed(1)+" cm · 游戏内鼠标速度保持 "+F.mouse0+" 不动";
+    }
+    if(key==="mouse"){
+      var eff2=F.results.dpi*(v/50);
+      return "横穿 1080p ≈ "+(1920/eff2*2.54).toFixed(1)+" cm · 等效 DPI ≈ "+Math.round(eff2)+(v>50?" · 超过 50 有插值跳格":"");
+    }
+    return "约为默认 50 的 "+Math.round(v/50*100)+"% 速 · 只影响镜头移动，不影响光标点选";
+  }
+  var cm=cm360(F.game,v,F.dpi,F.yaw);
+  if(cm===null) return "在游戏里实测手感为准";
+  return "≈ "+cm.toFixed(1)+" cm/360°"+(F.game==="cs2"&&F.yaw!==0.022?"（按你的 m_yaw "+F.yaw+"）":"");
+}
+function phaseTotal(){ return F.kind==="lol"? F.phases[F.phase].total : 7; }
+var LOL_DRILLS={
+  dpi:[
+    "补刀：在训练工具里补 20 个兵——总点空 / 点到旁边的兵 = 太快选低；总慢半拍被兵打死 = 太慢选高。",
+    "走 A：绕假人走 A 一圈——光标总飘过头选低，总跟不上自己的走位选高。",
+    "技能指向：对移动假人连放 10 次指向技能，看光标停点偏哪边。",
+    "团战点选：在一堆假人里连续点指定的那个 10 次，数点错次数（本轮只记 DPI，镜头在第三阶段单独测）。",
+    "微调：近距离连续点小目标，感受光标停得稳不稳——这一轮开始拼精度。",
+    "综合：补刀 + 走 A 各一组，哪个 DPI 让你不用想就选哪个。",
+    "决胜轮：两值差距已经很小，凭整体顺手程度选，选完进入游戏内鼠标速度阶段。"
+  ],
+  mouse:[
+    "微点选：对一排假人连续点指定的那个 10 次——总点过头 / 点到旁边选低，总慢半拍选高。这一阶段拼细粒度：滑条 1 格 ≈ 光标速度 2%。",
+    "走 A：绕假人走 A 一圈，光标总飘过头选低，跟不上自己的走位选高。",
+    "决胜轮：补 10 个刀数点空次数，两个值哪个错得少选哪个，选完进入镜头速度阶段。"
+  ],
+  cam:[
+    "边缘推镜：光标顶住屏幕边缘，从中路推镜到河道再推回来——冲过头、要回拉修正选低；推半天不到位选高。",
+    "拖拽滚动：用拖镜键（默认按住鼠标中键拖）从自家高地拖到中路，连做 3 次，看镜头落点偏哪边。",
+    "切屏回中：空格回中 → 推镜去边线看一眼 → 再回中，连做 5 次，哪个速度不丢自己位置选哪个。",
+    "决胜轮：模拟团战在两个点之间来回拉镜，凭不晕、不丢目标选，选完三项一起定版。"
+  ]
+};
+function renderRound(){
+  var total=phaseTotal();
+  if(F.kind==="lol"){
+    var ph=F.phases[F.phase];
+    document.getElementById("roundTitle").textContent="阶段 "+(F.phase+1)+" / 3 · "+ph.label+" — 第 "+F.round+" / "+total+" 轮";
+    document.getElementById("progBar").style.width=(F.done/F.totalRounds*100)+"%";
+  }else{
+    document.getElementById("roundTitle").textContent="第 "+F.round+" / 7 轮";
+    document.getElementById("progBar").style.width=((F.round-1)/7*100)+"%";
+  }
+  document.getElementById("lowVal").textContent=valStr(F.lo);
+  document.getElementById("highVal").textContent=valStr(F.hi);
+  document.getElementById("lowSub").textContent=subStr(F.lo);
+  document.getElementById("highSub").textContent=subStr(F.hi);
+  var place, drill;
+  if(F.kind==="lol"){
+    var key=F.phases[F.phase].key;
+    drill=LOL_DRILLS[key][F.round-1]; place="训练工具";
+    var rangeLine;
+    if(key==="dpi") rangeLine="把 DPI 分别设成下面两个值（游戏内鼠标速度保持你现在的 <span class='mono'>"+F.mouse0+"</span> 不动），在<b>训练工具</b>里各测 60–90 秒。当前范围：<span class='mono'>"+valStr(F.lo)+" – "+valStr(F.hi)+"</span>";
+    else if(key==="mouse") rangeLine="DPI 已定版 <span class='mono'>"+Math.round(F.results.dpi/50)*50+"</span> 不动，只改游戏内「鼠标速度」滑条（ESC → 游戏），分别设成下面两个值，在<b>训练工具</b>里各测 60 秒。当前范围：<span class='mono'>"+valStr(F.lo)+" – "+valStr(F.hi)+"</span>";
+    else rangeLine="DPI 与游戏内鼠标速度都已定版，只改「镜头移动速度（鼠标）」滑条（ESC → 游戏 → 镜头控制），分别设成下面两个值各测 60 秒。当前范围：<span class='mono'>"+valStr(F.lo)+" – "+valStr(F.hi)+"</span>";
+    document.getElementById("roundRange").innerHTML=rangeLine;
+  }else{
+    drill=DRILLS[F.round-1]; place=GAMES[F.game].drillPlace;
+    document.getElementById("roundRange").innerHTML="把灵敏度分别设成下面两个值，在<b>"+place+"</b>里各测 60–90 秒。当前范围：<span class='mono'>"+valStr(F.lo)+" – "+valStr(F.hi)+"</span>";
+  }
+  document.getElementById("roundDrill").innerHTML="<b>本轮动作：</b>"+drill;
+  var hw=document.getElementById("histWrap");
+  if(F.hist.length){
+    hw.style.display="";
+    document.getElementById("histBody").innerHTML=F.hist.map(function(h,i){
+      return "<tr><td>"+(i+1)+"</td><td class='n'>"+h.lo+"</td><td class='n'>"+h.hi+"</td><td>"+h.pick+"</td></tr>";
+    }).join("");
+  }else hw.style.display="none";
+  document.getElementById("btnUndo").disabled=F.hist.length===0;
+}
+function choose(pick){ /* 'low' | 'high' | 'tie' */
+  var mid=(F.lo+F.hi)/2;
+  F.hist.push({lo:valStr(F.lo),hi:valStr(F.hi),pick:pick==="low"?"低 "+valStr(F.lo):pick==="high"?"高 "+valStr(F.hi):"差不多",
+               prevLo:F.lo,prevHi:F.hi,phase:(F.kind==="lol"?F.phase:0),prevRound:F.round});
+  if(pick==="low") F.hi=mid;
+  else if(pick==="high") F.lo=mid;
+  else { var q=(F.hi-F.lo)*0.25; F.lo+=q; F.hi-=q; }
+  F.done++;
+  logEv("flow","round "+F.round+" pick="+pick+" -> ["+F.lo.toFixed(3)+","+F.hi.toFixed(3)+"]");
+  if(F.round>=phaseTotal()){
+    if(F.kind==="lol"){
+      F.results[F.phases[F.phase].key]=(F.lo+F.hi)/2;
+      if(F.phase<F.phases.length-1){
+        F.phase++; F.lo=F.phases[F.phase].lo; F.hi=F.phases[F.phase].hi; F.round=1;
+        logEv("flow","lol phase -> "+F.phases[F.phase].key);
+        renderRound(); return;
+      }
+    }
+    finishFlow(); return;
+  }
+  F.round++; renderRound();
+}
+document.getElementById("pickLow").addEventListener("click",function(){ choose("low"); });
+document.getElementById("pickHigh").addEventListener("click",function(){ choose("high"); });
+document.getElementById("btnTie").addEventListener("click",function(){ choose("tie"); });
+document.getElementById("btnUndo").addEventListener("click",function(){
+  var h=F.hist.pop(); if(!h) return;
+  if(F.kind==="lol"){
+    if(h.phase!==F.phase){ delete F.results[F.phases[h.phase].key]; }
+    F.phase=h.phase;
+  }
+  F.lo=h.prevLo; F.hi=h.prevHi; F.round=h.prevRound; F.done=Math.max(0,F.done-1);
+  logEv("flow","undo -> round "+F.round);
+  renderRound();
+});
+
+/* ============ finish & result ============ */
+var LAST=null;
+function finishFlow(){
+  document.getElementById("flowRun").style.display="none";
+  document.getElementById("progBar").style.width="100%";
+  var res=(F.lo+F.hi)/2, extra="", detail="", mainTxt="", gameLine="";
+  if(F.kind==="lol"){
+    var dpiR=Math.round(F.results.dpi/50)*50;
+    var mouseR=Math.round(F.results.mouse);
+    var camR=Math.round(F.results.cam);
+    var effD=dpiR*mouseR/50;
+    var crossC=1920/effD*2.54;
+    var role=document.getElementById("fLolRole").value;
+    var roleTip={mid:"中单切屏看边线频繁：镜头 "+camR+" 若用着觉得慢，只允许在结果上 +5 单独再试一周，别动 DPI 和鼠标速度。",
+      adc:"ADC 走 A 精度优先：镜头别再往上加，拖过头会丢输出位置；点选出问题先查鼠标速度，别动 DPI。",
+      top:"上单对线期镜头活动小，测出的值够用；TP 切屏多的话镜头可 +5，其余两项别动。",
+      jungle:"打野切屏最频繁：镜头觉得慢可 +5 单独试，但光标两项（DPI / 鼠标速度）别跟着加。",
+      support:"辅助兼顾点人和插眼点选：三项保持结果值，先打满一周再谈微调。"}[role];
+    mainTxt=dpiR+" · "+mouseR+" · "+camR;
+    gameLine="英雄联盟 LOL · 顺序为 DPI（游戏外）/ 游戏内鼠标速度 / 镜头速度（鼠标） · 位置："+document.getElementById("fLolRole").selectedOptions[0].textContent;
+    detail="三项都是你实测二分出来的：DPI "+dpiR+"、游戏内鼠标速度 "+mouseR+"、镜头速度（鼠标）"+camR+"。光标等效 DPI ≈ "+Math.round(effD)+"（DPI × 滑条 ÷ 50），横穿 1080p 屏幕 ≈ "+crossC.toFixed(1)+" cm。";
+    extra="<h3>游戏内设置照着填（ESC → 游戏）</h3><ul class='tight'>"
+      +"<li><b>鼠标速度："+mouseR+"</b>（管光标快慢）。"
+      +(mouseR>55?"注意：超过 50 后游戏靠插值放大，会跳像素、点小兵容易偏。想要同样的手感又保 1:1，可改用 <b>DPI "+(Math.round(effD/50)*50)+" + 滑条 50</b>，等效速度一样。":mouseR<45?"低于 50 是降采样，不跳像素、精度没问题；嫌两套数字麻烦，也可以反过来降 DPI、滑条回 50，手感等效。":"正好在 1:1 附近，光标不跳像素。")
+      +"</li>"
+      +"<li><b>镜头移动速度（鼠标）："+camR+"</b>（管边缘推镜 / 拖镜快慢）。</li>"
+      +"<li><b>镜头移动速度（键盘）：先填 "+camR+"</b>，和鼠标镜头同值起步；方向键推镜嫌慢再单独 +10，别和鼠标镜头混着调。</li>"
+      +"<li><b>镜头模式：解锁镜头</b>（空格回中），边缘滚动保持开。开着锁定镜头打，上面测的镜头速度等于白测。</li>"
+      +"<li><b>顺带一起定版：</b>快速施法（智能施法）全开、攻击移动选「光标位置」——不属于灵敏度，但和点选手感绑在一起，这轮一起定，之后别再动。</li>"
+      +"<li><b>按位置复核：</b>"+roleTip+"</li>"
+      +"<li><b>Windows：</b>指针速度 6/11、关「提高指针精确度」。</li>"
+      +"<li>对照职业：中位约 1200–1600 DPI、鼠标 / 镜头 50 / 50；Faker 现行 1600 / 65 / 65 是少数派（两条滑条同值），别直接抄。</li></ul>";
+    LAST={kind:"lol",game:"lol",gameName:"英雄联盟 LOL",dpi:dpiR,mouseSpeed:mouseR,cameraSpeed:camR,effDpi:Math.round(effD),
+          crossCm:+crossC.toFixed(1),date:new Date().toISOString().slice(0,10),
+          text:"英雄联盟 LOL：DPI "+dpiR+"，游戏内鼠标速度 "+mouseR+"，镜头速度（鼠标）"+camR+"（键盘镜头同值起步），等效 DPI ≈ "+Math.round(effD)+"，横穿1080p ≈ "+crossC.toFixed(1)+" cm"};
+  }else{
+    var g=F.game, resR=+res.toFixed(GAMES[g].dec);
+    var cm=cm360(g,resR,F.dpi,F.yaw);
+    mainTxt=fmt(resR,g);
+    gameLine=GAMES[g].name+" · DPI "+F.dpi+(g==="cs2"?" · m_yaw "+F.yaw:"");
+    detail="最终区间 "+fmt(F.lo,g)+" – "+fmt(F.hi,g)+"，取中点 "+fmt(resR,g)+"。eDPI = "+Math.round(F.dpi*resR)
+      +(cm!==null?"，≈ "+cm.toFixed(1)+" cm/360°":"")
+      +(g==="cs2"&&F.yaw!==0.022?"。注意：你的 m_yaw 是 "+F.yaw+"，与职业选手对照时等效 eDPI（按默认 0.022 折算）= "+Math.round(F.dpi*resR*F.yaw/0.022)+"。":"。");
+    extra="<h3>开镜 / 倍镜建议（"+GAMES[g].name+"）</h3><p>"+GAMES[g].ads+"</p>";
+    if(!GAMES[g].convertible){
+      extra+="<div class='note'><p><b>这款没有 cm/360，搬手感靠实测：</b>在游戏里对准一个参照物，鼠标从垫子左缘滑到右缘（用你舒服的整段行程），调灵敏度直到视角刚好转满 360° 回到参照物——记下这个行程厘米数。以后换任何游戏，重复同样行程 = 360°，手感就是同一套。</p></div>";
+    }else{
+      extra+="<p class='small'>想把这个手感搬到别的游戏：去「跨游戏换算」页输入这个结果，全表自动对齐 cm/360。</p>";
+    }
+    LAST={kind:"fps",game:g,gameName:GAMES[g].name,dpi:F.dpi,sens:resR,yaw:(g==="cs2"?F.yaw:undefined),
+          eDPI:Math.round(F.dpi*resR),cm360:(cm!==null?+cm.toFixed(1):null),date:new Date().toISOString().slice(0,10),
+          text:GAMES[g].name+" 最佳灵敏度："+fmt(resR,g)+"（DPI "+F.dpi+"，eDPI "+Math.round(F.dpi*resR)+(cm!==null?"，"+cm.toFixed(1)+" cm/360":"")+"）"};
+  }
+  document.getElementById("resGameLine").textContent=gameLine;
+  document.getElementById("resMain").textContent=mainTxt;
+  document.getElementById("resDetail").textContent=detail;
+  document.getElementById("resExtra").innerHTML=extra;
+  if(F.kind==="lol"){
+    document.getElementById("lockList").innerHTML="<li><b>第 1–3 天</b>：只打训练工具 / 人机，不排位。补刀点选别扭是正常的，肌肉记忆在重写，<b>不许改</b>。</li>"
+      +"<li><b>第 4–10 天</b>：正常打。只记录一个指标：点人 / 补刀是经常<b>点过头</b>还是经常<b>慢半拍</b>？</li>"
+      +"<li><b>第 11–14 天</b>：如果点过头 / 慢半拍出现在一半以上对局，只许动出问题那一项（DPI <span class='mono'>±100</span> 或滑条 <span class='mono'>±5</span>），一次只动一项；否则就此定版，三个月内别再动。</li>";
+  }else{
+    document.getElementById("lockList").innerHTML="<li><b>第 1–3 天</b>：只打训练场 / 死斗 / 人机，不排位。手感别扭是正常的，肌肉记忆在重写，<b>不许改</b>。</li>"
+      +"<li><b>第 4–10 天</b>：正常打。只记录一个指标：甩枪是经常<b>过头</b>还是经常<b>不到位</b>？</li>"
+      +"<li><b>第 11–14 天</b>：如果过头 / 不到位出现在一半以上对局，只允许在结果值基础上微调 <span class='mono'>±5%</span> 再测一轮；否则就此定版，三个月内别再动。</li>";
+  }
+  document.getElementById("resMsg").textContent="";
+  document.getElementById("flowResult").style.display="";
+  document.getElementById("flowResult").scrollIntoView({block:"start"});
+  logEv("flow","finish "+JSON.stringify(LAST));
+}
+document.getElementById("btnCopyRes").addEventListener("click",function(){
+  if(LAST) copyText(LAST.text+"（14 天内别改，两周后按锁定协议复核）",document.getElementById("resMsg"),"结果已复制，去粘贴到你的配置 / 笔记里。");
+});
+document.getElementById("btnSaveArch").addEventListener("click",function(){
+  if(!LAST) return;
+  ARCH.push(LAST); renderArch();
+  document.getElementById("resMsg").textContent="已存进「我的档案」（本页内）。长期保存请到档案页导出 JSON。";
+  logEv("arch","saved, total="+ARCH.length);
+});
+
+/* ============ converter ============ */
+var cFrom=document.getElementById("cFrom");
+ORDER.forEach(function(k){
+  if(!GAMES[k].convertible) return;
+  var o=document.createElement("option"); o.value=k; o.textContent=GAMES[k].name; cFrom.appendChild(o);
+});
+function renderConv(){
+  var g=cFrom.value;
+  var sens=parseFloat(document.getElementById("cSens").value);
+  var dpi=parseFloat(document.getElementById("cDpi").value)||800;
+  var cyaw=parseFloat(document.getElementById("cYaw").value)||0.022;
+  var cmEl=document.getElementById("cCm"), body=document.getElementById("cBody");
+  if(!(sens>0)){ cmEl.textContent="—"; body.innerHTML=""; return; }
+  var cm=cm360(g,sens,dpi,cyaw);
+  cmEl.textContent=cm.toFixed(1)+" cm";
+  var rows="";
+  ORDER.forEach(function(k){
+    if(!GAMES[k].convertible) return;
+    var y=yawOf(k,cyaw);
+    var s2=914.4/(dpi*cm*y);
+    rows+="<tr"+(k===g?" class='hl'":"")+"><td>"+GAMES[k].name+(GAMES[k].approx?"（约值）":"")+"</td>"
+      +"<td class='n'>"+s2.toFixed(GAMES[k].dec)+GAMES[k].unit+"</td>"
+      +"<td class='n'>"+Math.round(dpi*s2)+"</td>"
+      +"<td>"+(k===g?"源设置":(k==="cs2"&&cyaw!==0.022?"已按你的 m_yaw "+cyaw+" 计算":"同 cm/360 对齐"))+"</td></tr>";
+  });
+  body.innerHTML=rows;
+  renderMyCompare(cm,g,sens,dpi,cyaw);
+  logEv("conv","from="+g+" sens="+sens+" dpi="+dpi+" cm="+cm.toFixed(1));
+}
+function renderMyCompare(cm,g,sens,dpi,cyaw){
+  var box=document.getElementById("myCsCompare"); if(!box) return;
+  if(g!=="cs2"){ box.innerHTML=""; return; }
+  var eqEdpi=Math.round(dpi*sens*cyaw/0.022);
+  var band= eqEdpi<640?"低于 NiKo（640），全职业里最稳的一端——检查转身是否跟得上。":
+    eqEdpi<=960?"落在职业半数区间（704–960）内，中位约 800–830，属主流带。":
+    eqEdpi<=1100?"高于半数区间，接近 donk（1000）的突破型带，拼反应和近战转火。":
+    "超过 donk、接近 s1mple（1236）的高敏带——除非你天生手腕流，建议复测一轮确认不是误选。";
+  box.innerHTML="<div class='okbox'><b>你的对照：</b>等效 eDPI（按默认 yaw 折算）<span class='mono'>"+eqEdpi+"</span>，"+cm.toFixed(1)+" cm/360。"+band+"</div>";
+}
+["cFrom","cSens","cDpi","cYaw"].forEach(function(id){ document.getElementById(id).addEventListener("input",renderConv); document.getElementById(id).addEventListener("change",renderConv); });
+renderConv();
+
+/* ============ LOL cross-screen tool ============ */
+function renderLolTool(){
+  var dpi=parseFloat(document.getElementById("lDpi").value)||1600;
+  var ms=parseFloat(document.getElementById("lMouse").value);
+  var w=parseFloat(document.getElementById("lRes").value)||1920;
+  var eff=dpi*((isNaN(ms)?50:ms)/50);
+  var cross=w/eff*2.54;
+  document.getElementById("lCross").textContent=cross.toFixed(1)+" cm";
+  document.getElementById("lVerdict").textContent=
+    cross<2.2?"——非常快：补刀点选容易飘，先确认不是鼠标速度超过 50 在跳格。":
+    cross<=4.5?"——在职业常见带内（1600 DPI / 速度 50 时 1080p 约 3.0 cm）。":
+    "——偏稳：团战快速点人可能慢半拍，打野 / 辅助可适当加 DPI。";
+}
+["lDpi","lMouse","lRes"].forEach(function(id){ document.getElementById(id).addEventListener("input",renderLolTool); document.getElementById(id).addEventListener("change",renderLolTool); });
+renderLolTool();
+
+/* ============ archive (in-memory + JSON export/import) ============ */
+var ARCH=[];
+function renderArch(){
+  var list=document.getElementById("archList");
+  if(!ARCH.length){ list.innerHTML="<div class='empty'>还没有记录。先去「调试流程」测出一套你的灵敏度，再存到这里。</div>"; return; }
+  list.innerHTML=ARCH.map(function(a,i){
+    var line= a.kind==="lol"
+      ? "DPI <b class='mono'>"+a.dpi+"</b> · 游戏内鼠标速度 "+(a.mouseSpeed!=null?a.mouseSpeed:50)+" / 镜头速度 "+(a.cameraSpeed!=null?a.cameraSpeed:50)+" · 等效 DPI ≈ "+(a.effDpi!=null?a.effDpi:Math.round(a.dpi*((a.mouseSpeed||50)/50)))+" · 横穿1080p ≈ "+a.crossCm+" cm"
+      : "灵敏度 <b class='mono'>"+a.sens+"</b> · DPI "+a.dpi+" · eDPI "+a.eDPI+(a.cm360?" · "+a.cm360+" cm/360":" · 无 cm/360（流程定版）")+(a.yaw&&a.yaw!==0.022?" · m_yaw "+a.yaw:"");
+    return "<div class='arch-item'><span class='t'>"+a.gameName+"</span> <span class='tiny'>"+a.date+"</span><br>"+line
+      +"<div class='btnrow'><button class='btn sm ghost' data-copy='"+i+"'>复制</button><button class='btn sm ghost' data-del='"+i+"'>删除</button></div></div>";
+  }).join("");
+  list.querySelectorAll("[data-copy]").forEach(function(b){ b.addEventListener("click",function(){ copyText(ARCH[+b.getAttribute("data-copy")].text,document.getElementById("archMsg"),"已复制该条记录。"); }); });
+  list.querySelectorAll("[data-del]").forEach(function(b){ b.addEventListener("click",function(){ ARCH.splice(+b.getAttribute("data-del"),1); renderArch(); logEv("arch","deleted, total="+ARCH.length); }); });
+}
+renderArch();
+document.getElementById("btnExport").addEventListener("click",function(){
+  if(!ARCH.length){ document.getElementById("archMsg").textContent="档案是空的，先存一条再导出。"; return; }
+  download("sens-archive.json",JSON.stringify(ARCH,null,2),"application/json");
+  document.getElementById("archMsg").textContent="已导出。把这个 JSON 文件收好，下次打开本页用「导入档案」读回来。";
+  logEv("arch","exported "+ARCH.length);
+});
+document.getElementById("btnImport").addEventListener("click",function(){ document.getElementById("fileImport").click(); });
+document.getElementById("fileImport").addEventListener("change",function(e){
+  var f=e.target.files[0]; if(!f) return;
+  var r=new FileReader();
+  r.onload=function(){
+    try{
+      var data=JSON.parse(r.result);
+      if(!Array.isArray(data)) throw new Error("not array");
+      ARCH=data; renderArch();
+      document.getElementById("archMsg").textContent="导入成功，共 "+ARCH.length+" 条。";
+      logEv("arch","imported "+ARCH.length);
+    }catch(err){
+      document.getElementById("archMsg").textContent="导入失败：这不是本页导出的档案文件。";
+      logEv("error","import failed: "+err.message);
+    }
+  };
+  r.readAsText(f);
+  e.target.value="";
+});
+logEv("boot","ready");
+</script>
+</body>
+</html>
